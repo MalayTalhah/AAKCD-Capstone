@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block refresh %}<meta http-equiv="refresh" content="30">{% endblock %}
+{% block title %}Incident #{{ i.id }}{% endblock %}
+{% block content %}
+<h1>Incident #{{ i.id }} <span class="sev {{ i.severity }}" style="font-size:15px;margin-left:8px">{{ i.severity }}</span></h1>
+<p class="muted">Grouped by <span class="mono">{{ i.identifier_type }}={{ i.identifier_value }}</span> ·
+  {{ i.alerts|length }} alerts · first {{ i.alerts[0].timestamp|clock }} · last {{ i.alerts[-1].timestamp|clock }} · {{ i.status }}</p>
+
+<div class="card {{ 'ai' if summary.source == 'ai' }}" style="margin-bottom:16px">
+  <span class="tag">{{ 'AI summary (' ~ summary.model ~ ')' if summary.source == 'ai' else 'Automatic summary (no AI)' }}</span>
+  <p style="margin:0">{{ summary.summary }}</p>
+  {% if summary.next_steps %}<p class="small" style="margin:10px 0 4px"><strong>Suggested next steps</strong></p>
+    <ul class="small" style="margin:0;padding-left:20px">{% for step in summary.next_steps %}<li>{{ step }}</li>{% endfor %}</ul>{% endif %}
+  <p class="small muted" style="margin:10px 0 0">{% if summary.source == 'ai' %}Written by AI from this incident's facts. It explains the incident only: responses were decided by rules.{% else %}{{ summary.note }}.{% endif %}</p>
+</div>
+
+{% if timeline %}<div class="card" style="margin-bottom:16px">
+  <h2>Timeline</h2>
+  <div class="legend">{{ timeline_legend }}<span class="key"><span class="sw mk dia"></span>Response</span></div>
+  {{ timeline }}
+  <p class="small muted" style="margin:6px 0 0">Each dot is an alert on its kill chain stage; each diamond is a response. Times in UTC. Hover for details.</p>
+</div>{% endif %}
+
+<div class="card" style="margin-bottom:16px">
+  <h2>Responses</h2>
+  {% if responses %}<div class="table-wrap"><table>
+    <thead><tr><th>Stage</th><th>Action</th><th>Target</th><th>Outcome</th><th class="num">Time to respond</th><th>Sent</th></tr></thead>
+    <tbody>{% for r in responses %}<tr><td>{{ r.stage|stage }}</td><td><code>{{ r.command }}</code></td><td class="mono">{{ r.target }}</td>
+      <td><span class="outcome {{ 'dry' if r.outcome == 'dry run' else r.outcome }}">{{ r.outcome }}</span></td>
+      <td class="num">{{ r.seconds|secs }}</td><td>{{ r.sent_at|clock }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="empty">No responses for this incident.</div>{% endif %}
+  {% if i.skipped_stages %}<p class="small muted">No response possible for: {{ i.skipped_stages|map('stage')|join(', ') }} (no usable evidence in those alerts).</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Alert timeline</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time</th><th>Stage</th><th>Source</th><th>Finding</th><th>Confidence</th></tr></thead>
+    <tbody>{% for a in i.alerts %}<tr>
+      <td>{{ a.timestamp|clock }}</td><td>{{ a.kill_chain_stage|stage }}</td>
+      <td>{{ a.source_agent }}{% if a.mitre_technique and a.mitre_technique != 'unknown' %}<br><code>{{ a.mitre_technique }}</code>{% endif %}</td>
+      <td>{{ a.summary }}{% if a.ai_summary %}<p class="note"><strong>Agent AI:</strong> {{ a.ai_summary }}</p>{% endif %}</td>
+      <td>{{ a.confidence }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

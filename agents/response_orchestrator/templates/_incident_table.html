@@ -1,0 +1,15 @@
+{% set rows = recent if recent is defined else incidents %}
+{% if rows %}
+<div class="table-wrap"><table>
+  <thead><tr><th>#</th><th>Severity</th><th>Grouped by</th><th>Stages</th><th class="num">Alerts</th><th>Last alert</th><th>Status</th></tr></thead>
+  <tbody>{% for i in rows %}
+    <tr class="rowlink" data-href="{{ url_for('incident_detail', incident_id=i.id) }}">
+        <td><a href="{{ url_for('incident_detail', incident_id=i.id) }}">#{{ i.id }}</a></td>
+        <td><span class="sev {{ i.severity }}">{{ i.severity }}</span></td>
+        <td class="mono">{{ i.identifier_value }}</td>
+        <td>{% for st in stage_order if st in i.stages %}<span class="pill">{{ st|stage }}</span> {% endfor %}</td>
+        <td class="num">{{ i.alerts|length }}</td>
+        <td>{{ i.alerts[-1].timestamp|clock if i.alerts else '-' }}</td>
+        <td>{{ i.status }}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<div class="empty">No incidents yet. Alerts will appear here as the orchestrator groups them.</div>{% endif %}

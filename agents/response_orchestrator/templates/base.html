@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% block refresh %}<meta http-equiv="refresh" content="15">{% endblock %}
+  <title>{% block title %}AAKCD{% endblock %} · AAKCD</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <header>
+    <span class="brand">AAKCD Response Orchestrator</span>
+    <nav><a href="{{ url_for('overview') }}">Overview</a><a href="{{ url_for('incident_list') }}">Incidents</a></nav>
+    <span class="meta">Updated {{ now.strftime('%H:%M:%S') }} · refreshes every 15 s</span>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+  <script src="{{ url_for('static', filename='tooltip.js') }}"></script>
+</body>
+</html>

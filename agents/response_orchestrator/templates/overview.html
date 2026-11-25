@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+{% set inc, al, rs = s.incidents, s.alerts, s.responses %}
+<div class="grid tiles">
+  <div class="card tile" data-tip="Groups of related alerts">
+    <div class="value">{{ inc.total }}</div><div class="label">Incidents</div>
+    <div class="sub">{{ inc.open }} open · {{ inc.closed }} closed</div></div>
+  <div class="card tile" data-tip="Incidents spanning two or more kill chain stages">
+    <div class="value">{{ inc.multi_stage }}</div><div class="label">Multi-stage attacks</div>
+    <div class="sub">correlated across the kill chain</div></div>
+  <div class="card tile" data-tip="Raw alerts an analyst would otherwise read one by one">
+    <div class="value">{{ al.alerts_per_incident_ratio if al.alerts_per_incident_ratio is not none else '-' }}</div>
+    <div class="label">Alerts per incident</div>
+    <div class="sub">{{ al.total }} alerts grouped into {{ inc.total }} incidents</div></div>
+  <div class="card tile" data-tip="From the first alert of a stage to the response being sent">
+    <div class="value">{{ rs.time_to_respond.median|secs }}</div><div class="label">Median time to respond</div>
+    <div class="sub">fastest {{ rs.time_to_respond.min|secs }} · slowest {{ rs.time_to_respond.max|secs }}</div></div>
+  <div class="card tile" data-tip="From an agent seeing it to the alert reaching Wazuh">
+    <div class="value">{{ s.detection_delay.median|secs }}</div><div class="label">Median detection delay</div>
+    <div class="sub">agent → Wazuh, {{ s.detection_delay.count }} alerts</div></div>
+  <div class="card tile" data-tip="Responses the orchestrator sent to the victim">
+    <div class="value">{{ (rs.by_outcome|selectattr(0, 'equalto', 'sent')|map(attribute=1)|list|first) or 0 }}</div>
+    <div class="label">Responses sent</div>
+    <div class="sub">{{ rs.total }} decided · {{ rs.no_action_stages }} stages had no usable evidence</div></div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+  <div class="card-head"><h2>Latest incidents</h2><a class="more" href="{{ url_for('incident_list') }}">All incidents →</a></div>
+  {% include "_incident_table.html" with context %}
+</div>
+
+<div class="card" style="margin-bottom:16px">
+  <h2>Activity over time</h2>
+  {% if activity %}
+    <div class="legend">{{ activity.legend }}{% if activity.has_responses %}<span class="key"><span class="sw mk tri"></span>Response sent</span>{% endif %}</div>
+    {{ activity.svg }}
+    <p class="small muted" style="margin:6px 0 0">Each column is {{ activity.bucket }} of alerts, stacked by kill chain stage. Triangles under the axis mark responses. Times in UTC. Hover for details.</p>
+  {% else %}<div class="empty">No alerts yet.</div>{% endif %}
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h2>Alerts by kill chain stage</h2>
+    {% if al.total %}
+    <div class="bars">
+      {% for row in al.by_stage %}
+        <span class="name"><span class="sw-inline s-{{ row.stage }}"></span>{{ row.stage|stage }}</span>
+        <span class="track" data-tip="{{ row.stage|stage }}: {{ row.alerts }} alert{{ '' if row.alerts == 1 else 's' }}">
+          <span class="fill s-{{ row.stage }}{{ ' zero' if not row.alerts }}" style="display:block;width:{{ (100 * row.alerts / peak)|round(1) }}%"></span></span>
+        <span class="num">{{ row.alerts }}</span>
+      {% endfor %}
+    </div>
+    {% if al.other_stage %}<p class="small muted">Plus {{ al.other_stage }} Wazuh alerts with no kill chain stage.</p>{% endif %}
+    <p class="small muted">{{ al.from_team_agents }} from AAKCD agents · {{ al.from_wazuh_rules }} from Wazuh's built-in rules · {{ al.with_ai_summary }} with an agent AI summary</p>
+    {% else %}<div class="empty">No alerts yet.</div>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Alerts grouped into incidents</h2>
+    {% if grouping %}
+    <div class="hero"><span class="big">{{ al.total }}</span><span>alerts</span><span class="arrow">→</span>
+      <span class="big">{{ inc.total }}</span><span>incident{{ '' if inc.total == 1 else 's' }} to investigate</span></div>
+    <div class="bars">
+      {% for g in grouping %}
+        <a class="name" href="{{ url_for('incident_detail', incident_id=g.id) }}">#{{ g.id }} <span class="mono muted">{{ g.key }}</span></a>
+        <span class="track" data-tip="Incident #{{ g.id }} ({{ g.severity }}): {{ g.alerts }} alerts"><span class="fill" style="display:block;width:{{ g.pct }}%"></span></span>
+        <span class="num">{{ g.alerts }}</span>
+      {% endfor %}
+    </div>
+    <p class="small muted">Without correlation, each of these alerts would reach an analyst separately.</p>
+    {% else %}<div class="empty">No incidents yet.</div>{% endif %}
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+  <h2>Response times</h2>
+  {% if times_chart %}{{ times_chart }}<p class="small muted" style="margin:4px 0 14px">From the first alert of the stage to the response being sent. Square-root scale, so quick responses stay visible next to slow ones. Grey bars were refused or failed. Dashed line: median.</p>{% endif %}
+  {% if rs.rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Incident</th><th>Stage</th><th>Action</th><th>Target</th><th>Outcome</th><th class="num">Time to respond</th></tr></thead>
+    <tbody>{% for r in rs.rows|reverse %}
+      <tr><td><a href="{{ url_for('incident_detail', incident_id=r.incident_id) }}">#{{ r.incident_id }}</a></td>
+          <td>{{ r.stage|stage }}</td><td><code>{{ r.command }}</code></td><td class="mono">{{ r.target }}</td>
+          <td><span class="outcome {{ 'dry' if r.outcome == 'dry run' else r.outcome }}">{{ r.outcome }}</span></td>
+          <td class="num">{{ r.seconds|secs }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<div class="empty">No responses yet.</div>{% endif %}
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h2>Incidents by severity</h2>
+    <div class="sevrow">
+      {% for row in inc.by_severity %}<span class="sev {{ row.severity }}">{{ row.severity }}<span class="count">{{ row.incidents }}</span></span>{% endfor %}
+    </div>
+    <h2 style="margin-top:20px">Responses</h2>
+    {% if rs.by_command %}
+    <table><thead><tr><th>Action</th><th class="num">Count</th></tr></thead><tbody>
+      {% for command, n in rs.by_command %}<tr><td><code>{{ command }}</code></td><td class="num">{{ n }}</td></tr>{% endfor %}
+    </tbody></table>
+    <p class="small muted">{% for name, n in rs.by_outcome %}{{ n }} {{ name }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+    {% else %}<div class="empty">No responses yet.</div>{% endif %}
+  </div>
+  <div class="card"><h2>Top MITRE techniques</h2>
+    {% if al.top_techniques %}<table><tbody>{% for t, n in al.top_techniques %}<tr><td><code>{{ t }}</code></td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<div class="empty">None yet.</div>{% endif %}</div>
+  <div class="card" style="grid-column:1/-1"><h2>Top source IPs</h2>
+    {% if al.top_sources %}<table><tbody>{% for ip, n in al.top_sources %}<tr><td class="mono">{{ ip }}</td><td class="num">{{ n }} alerts</td></tr>{% endfor %}</tbody></table>
+    {% else %}<div class="empty">None yet.</div>{% endif %}</div>
+</div>
+{% endblock %}
