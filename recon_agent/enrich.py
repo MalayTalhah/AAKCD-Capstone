@@ -18,8 +18,8 @@ DEFAULT_MODEL = "gemini/gemini-3.8-flash"
 DEFAULT_TIME_BUDGET = 20.0  # seconds per alert, across all models tried
 REQUIRED_KEYS = ("analyst_summary", "likely_intent", "recommended_actions")
 # Not sent to the LLM: alert_id/timestamp describe the alert itself (the model mistook the alert's
-# creation time for the scan time), and recommendations made it copy the rule-based advice verbatim.
-EXCLUDED_FROM_PROMPT = ("alert_id", "timestamp", "recommendations")
+# creation time for the scan time), and recommended_actions made it copy the rule-based advice verbatim.
+EXCLUDED_FROM_PROMPT = ("alert_id", "timestamp", "recommended_actions")
 
 
 def _alert_as_text(value, prefix: str = "") -> list[str]:
@@ -141,7 +141,9 @@ def enrich_alert(alert: dict, model: str | None = None, time_budget: float | Non
         enriched.update(
             ai_status="ok",
             ai_model=m,
-            ai_analyst_summary=result["analyst_summary"],
+            # ai_summary matches the shared schema's field name; ai_likely_intent/ai_model/ai_error
+            # are extra fields on top of the schema (useful locally, not required by other agents).
+            ai_summary=result["analyst_summary"],
             ai_likely_intent=result["likely_intent"],
             ai_recommended_actions=result["recommended_actions"],
         )

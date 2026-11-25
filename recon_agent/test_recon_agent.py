@@ -119,9 +119,9 @@ class TestDetector(unittest.TestCase):
 
 
 class TestAlert(unittest.TestCase):
-    REQUIRED = {"alert_id", "timestamp", "agent_name", "kill_chain_stage", "severity", "confidence",
+    REQUIRED = {"alert_id", "timestamp", "agent", "stage", "severity", "confidence",
                 "mitre_tactic_id", "mitre_tactic", "mitre_technique_id", "mitre_technique",
-                "src_ip", "summary", "evidence", "recommendations"}
+                "source_ip", "description", "evidence", "recommended_actions"}
 
     def test_alert_has_schema_and_is_json_serialisable(self):
         f = run(ScanDetector(), [ev(i * 0.01, port=p) for i, p in enumerate(range(1, 21))])[0]
@@ -156,7 +156,7 @@ class TestEnrichment(unittest.TestCase):
         prompt = enrich.build_prompt(alert)
         self.assertNotIn(alert["timestamp"], prompt)          # model confused this with scan time
         self.assertNotIn(alert["alert_id"], prompt)
-        self.assertNotIn(alert["recommendations"][0], prompt) # model copied these verbatim
+        self.assertNotIn(alert["recommended_actions"][0], prompt)  # model copied these verbatim
         self.assertIn("evidence.first_seen", prompt)
 
     def test_no_api_key_falls_back_and_keeps_detection(self):

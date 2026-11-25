@@ -70,18 +70,21 @@ python -m unittest
 ```
 Expect `Ran 30 tests ... OK`.
 
-## Alert format (proposed shared schema)
+## Alert format (shared AAKCD schema)
 
-Every alert is one JSON object with these fields. Other agents should use
-the same field names so the Wazuh dashboard can show all six agents on
-one timeline:
+Every alert is built from the `Alert` dataclass in `alert_schema.py` —
+this is the schema the whole team agreed on, not just the recon agent's
+own format. Full field documentation is in `alert_schema.json`.
 
 ```
-agent_name, kill_chain_stage, severity, confidence,
+agent, stage, severity, confidence,
 mitre_tactic_id, mitre_tactic, mitre_technique_id, mitre_technique,
-src_ip, summary, evidence, recommendations,
-ai_status, ai_analyst_summary, ai_likely_intent, ai_recommended_actions
+source_ip, description, evidence, recommended_actions,
+ai_status, ai_summary, ai_likely_intent, ai_model, ai_recommended_actions
 ```
+
+`alert_id` is added on top of the schema by this agent (not part of the
+shared schema itself) — useful locally for log correlation and dedup.
 
 ## Known limitations (honest, for the report)
 
