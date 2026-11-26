@@ -39,5 +39,5 @@ The dashboard needs Flask. Tests are in `tests/`.
 
 - `wazuh_client.py`, which `poller.py` and `responder.py` import, is not in this repository yet.
 - The custom response scripts (`quarantine-file`, `kill-process`, `block-outbound`) that `config.py` expects on the victim machines are not in this repository yet.
-- `correlator.py` is the 6 Oct version and it is cut off at line 61 in the original upload (`new_incident = {` never closes), so it does not compile. Restore the full file from your local copy before running anything.
+- `correlator.py` is the full 24 Oct version from Talhah's Downloads folder. The 6 Oct copy on GitHub was cut off mid-file.
 - The code has not been run from this repository layout.

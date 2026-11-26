@@ -11,6 +11,8 @@ Numbers come from `git shortlog` and `git blame -M -C` on this repository's `HEA
 | Uzzy8 | Uzzy8 | 7 | 371 | `agents/installation/`, demo PDFs in `tests/` |
 | Asher Khan | Asher Khan | 11 | 253 | `agents/exploitation/` |
 
+Line counts below were taken before `correlator.py` was restored. Its 131 lines add to Talhah's total.
+
 Notes on reading these numbers:
 
 - 7 further commits are authored as "Talhah Mohd Zairil". They are the merge, rename and README commits that built this repository. They add no teammate code of their own. The 2,102 lines blamed to that name are the Response Orchestrator source files added in one commit from Talhah's 24 Oct archive, so they are his work and are counted in the 2,250 above.
@@ -25,6 +27,6 @@ He did not write the five detection agents, the shared alert schema, the Wazuh r
 
 ## Known gaps
 
-- `correlator.py` is truncated in the original upload and does not compile.
+- `correlator.py` was truncated on GitHub. This repo uses the full 24 Oct version from Talhah's own machine.
 - `wazuh_client.py` and the victim-side response scripts are not in the repository.
 - Only the Reconnaissance and Delivery agents have full READMEs.
