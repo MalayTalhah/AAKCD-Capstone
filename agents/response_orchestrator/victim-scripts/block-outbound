@@ -1,0 +1,55 @@
+#!/usr/bin/python3
+# AAKCD custom active response: block-outbound
+# Install on each victim at /var/ossec/active-response/bin/block-outbound
+#
+# Stops the victim sending traffic to a command and control server, by
+# adding a firewall rule on outgoing traffic to that address.
+import ipaddress
+import json
+import subprocess
+import sys
+import time
+
+LOG = "/var/ossec/logs/active-responses.log"
+# Never block these: the Wazuh server, or the victim loses its SIEM.
+# Replace the placeholder with your Wazuh server address before installing.
+PROTECTED = {"WAZUH_SERVER_IP"}
+
+
+def log(msg):
+    with open(LOG, "a") as f:
+        f.write(f"{time.strftime('%Y/%m/%d %H:%M:%S')} block-outbound: {msg}\n")
+
+
+def main():
+    order = json.loads(sys.stdin.readline())
+    if order.get("command") != "add":
+        return
+
+    data = order.get("parameters", {}).get("alert", {}).get("data", {})
+    ip = (data.get("evidence") or {}).get("destination_ip")
+
+    try:
+        ip = str(ipaddress.ip_address(ip))
+    except (TypeError, ValueError):
+        log(f"no valid destination_ip in the order ({ip!r}), nothing done")
+        return
+    if ip in PROTECTED or ipaddress.ip_address(ip).is_loopback:
+        log(f"refused: {ip} is protected")
+        return
+
+    rule = ["OUTPUT", "-d", ip, "-j", "DROP"]
+    exists = subprocess.run(["iptables", "-C", *rule],
+                            capture_output=True).returncode == 0
+    if exists:
+        log(f"{ip} already blocked")
+        return
+    subprocess.run(["iptables", "-I", *rule], check=True)
+    log(f"blocked outbound traffic to {ip}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as err:
+        log(f"error: {err}")

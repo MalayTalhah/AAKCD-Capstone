@@ -1,0 +1,58 @@
+#!/usr/bin/python3
+# AAKCD custom active response: quarantine-file
+# Install on each victim at /var/ossec/active-response/bin/quarantine-file
+#
+# Moves a suspicious file somewhere it can't be opened or run, keeping it
+# (and its SHA-256 hash) for analysis instead of deleting it. Wazuh passes
+# the order as one line of JSON on standard input.
+import hashlib
+import json
+import os
+import shutil
+import sys
+import time
+
+QUARANTINE_DIR = "/var/ossec/quarantine"
+LOG = "/var/ossec/logs/active-responses.log"
+PROTECTED = ("/bin", "/sbin", "/usr", "/lib", "/etc", "/boot", "/var/ossec")
+
+
+def log(msg):
+    with open(LOG, "a") as f:
+        f.write(f"{time.strftime('%Y/%m/%d %H:%M:%S')} quarantine-file: {msg}\n")
+
+
+def main():
+    order = json.loads(sys.stdin.readline())
+    if order.get("command") != "add":
+        return  # this script has nothing to undo automatically
+
+    data = order.get("parameters", {}).get("alert", {}).get("data", {})
+    path = (data.get("evidence") or {}).get("file_path")
+
+    if not path:
+        log("no file_path in the order, nothing done")
+        return
+    path = os.path.realpath(path)  # resolve symlinks and ../ tricks
+    if path.startswith(PROTECTED):
+        log(f"refused: {path} is in a protected system folder")
+        return
+    if not os.path.isfile(path):
+        log(f"nothing to quarantine: {path} does not exist")
+        return
+
+    with open(path, "rb") as f:
+        sha256 = hashlib.sha256(f.read()).hexdigest()
+
+    os.makedirs(QUARANTINE_DIR, mode=0o700, exist_ok=True)
+    dest = os.path.join(QUARANTINE_DIR, f"{sha256}_{os.path.basename(path)}")
+    shutil.move(path, dest)
+    os.chmod(dest, 0o000)  # no read, write or execute for anyone but root
+    log(f"quarantined {path} to {dest} sha256={sha256}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as err:
+        log(f"error: {err}")

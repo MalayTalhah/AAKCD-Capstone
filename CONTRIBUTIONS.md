@@ -28,5 +28,5 @@ He did not write the five detection agents, the shared alert schema, the Wazuh r
 ## Known gaps
 
 - `correlator.py` was truncated on GitHub. This repo uses the full 24 Oct version from Talhah's own machine.
-- `wazuh_client.py` and the victim-side response scripts are not in the repository.
+- The code has not been run from this repository layout.
 - Only the Reconnaissance and Delivery agents have full READMEs.

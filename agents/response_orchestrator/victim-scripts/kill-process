@@ -1,0 +1,71 @@
+#!/usr/bin/python3
+# AAKCD custom active response: kill-process
+# Install on each victim at /var/ossec/active-response/bin/kill-process
+#
+# Stops a malicious process. Because a process ID can be reused by a
+# different program once the original exits, the script only kills the
+# process if its name still matches what the detection agent reported.
+import json
+import os
+import signal
+import sys
+import time
+
+LOG = "/var/ossec/logs/active-responses.log"
+# Never kill these, whatever the alert says.
+PROTECTED = {"systemd", "init", "sshd", "wazuh-agentd", "wazuh-execd",
+             "wazuh-logcollector", "wazuh-syscheckd", "wazuh-modulesd"}
+
+
+def log(msg):
+    with open(LOG, "a") as f:
+        f.write(f"{time.strftime('%Y/%m/%d %H:%M:%S')} kill-process: {msg}\n")
+
+
+def current_name(pid):
+    try:
+        with open(f"/proc/{pid}/comm") as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def main():
+    order = json.loads(sys.stdin.readline())
+    if order.get("command") != "add":
+        return
+
+    data = order.get("parameters", {}).get("alert", {}).get("data", {})
+    evidence = data.get("evidence") or {}
+    pid = evidence.get("process_id")
+    expected = evidence.get("process_name")
+
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        log(f"no valid process_id in the order ({pid!r}), nothing done")
+        return
+    if pid <= 1:
+        log(f"refused: pid {pid} is a system process")
+        return
+
+    name = current_name(pid)
+    if name is None:
+        log(f"pid {pid} is no longer running, nothing done")
+        return
+    if name in PROTECTED:
+        log(f"refused: pid {pid} ({name}) is a protected process")
+        return
+    if expected and name != expected:
+        log(f"refused: pid {pid} is now '{name}', not '{expected}' (ID reused)")
+        return
+
+    os.kill(pid, signal.SIGKILL)
+    log(f"killed pid {pid} ({name})")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as err:
+        log(f"error: {err}")

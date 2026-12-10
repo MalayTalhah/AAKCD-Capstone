@@ -33,11 +33,12 @@ Safety checks in `responder.py` refuse to block allowlisted, loopback, multicast
 `config.py` reads every credential and address from environment variables:
 `WAZUH_HOST`, `WAZUH_INDEXER_PASS`, `WAZUH_API_PASS`, `GROQ_API_KEY`, and `PROTECTED_HOSTS` (comma-separated IPs the orchestrator must never block). Never commit real values.
 
+`wazuh_client.py` is the only file that talks to Wazuh. `victim-scripts/` holds the three custom active response scripts (`quarantine-file`, `kill-process`, `block-outbound`). Copy them to `/var/ossec/active-response/bin/` on each victim and make them executable.
+
 The dashboard needs Flask. Tests are in `tests/`.
 
 ## Known gaps
 
-- `wazuh_client.py`, which `poller.py` and `responder.py` import, is not in this repository yet.
-- The custom response scripts (`quarantine-file`, `kill-process`, `block-outbound`) that `config.py` expects on the victim machines are not in this repository yet.
+- Before use, edit `PROTECTED` in `victim-scripts/block-outbound` to your Wazuh server address. The file holds the placeholder `WAZUH_SERVER_IP`.
 - `correlator.py` is the full 24 Oct version from Talhah's Downloads folder. The 6 Oct copy on GitHub was cut off mid-file.
 - The code has not been run from this repository layout.
